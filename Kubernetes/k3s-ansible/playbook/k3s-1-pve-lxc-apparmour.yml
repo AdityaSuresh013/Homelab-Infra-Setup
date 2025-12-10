@@ -1,0 +1,28 @@
+---
+- name: Append LXC container configuration for multiple container IDs
+  hosts: proxmox
+  become: true
+  vars:
+    lxc_ids:
+      - 106
+      - 107
+
+  tasks:
+    - name: Append configuration to each container's .conf file
+      blockinfile:
+        path: "/etc/pve/lxc/{{ item }}.conf"
+        block: |
+          lxc.apparmor.profile: unconfined
+          lxc.cgroup.devices.allow: a
+          lxc.cap.drop:
+          lxc.mount.auto: proc:rw sys:rw
+        marker: "# ANSIBLE MANAGED BLOCK"
+        create: yes
+      loop: "{{ lxc_ids }}"
+      notify:
+        - Restart LXC container
+
+  handlers:
+    - name: Restart LXC container
+      command: "pct restart {{ item }}"
+      loop: "{{ lxc_ids }}"

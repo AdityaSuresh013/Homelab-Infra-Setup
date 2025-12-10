@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  rancher:
+    image: rancher/rancher:latest
+    container_name: rancher
+    ports:
+      - "9480:80"
+      - "9443:443"
+    volumes: 
+      - /home/user/Docker/rancher:/var/lib/rancher
+    restart: unless-stopped
+    privileged: true
+
+# docker run -d \
+#   --name rancher \
+#   -p 9480:80 \
+#   -p 9443:443 \
+#   -v /home/user/Docker/rancher:/var/lib/rancher \
+#   --restart unless-stopped \
+#   --privileged \
+#   rancher/rancher:latest

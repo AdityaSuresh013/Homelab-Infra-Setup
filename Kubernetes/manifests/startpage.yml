@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: startpage
+  labels:
+    app: startpage
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: startpage
+  template:
+    metadata:
+      labels:
+        app: startpage
+    spec:
+      containers:
+      - name: startpage
+        image: gitea.unova.arpa/user/startpage:latest   # Replace with your Docker image
+        ports:
+        - containerPort: 80  # Replace with the port your app is listening on
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: startpage
+spec:
+  selector:
+    app: startpage
+  ports:
+    - protocol: TCP
+    # - name: http
+      port: 80         # The port the service will expose
+      targetPort: 80  # The container port your app is listening on
+      nodePort: 30080   # Expose on port 31000 on all nodes
+  type: NodePort         # Exposes the service on the specified nodePort
+#   type: ClusterIP     # Expose only internally, the Ingress will handle the routing
+# ---
+# apiVersion: networking.k8s.io/v1
+# kind: Ingress
+# metadata:
+#   name: startpage-ingress
+#   namespace: default
+#   annotations:
+#     # Traefik-specific annotation for entry point (if you're using Traefik)
+#     traefik.ingress.kubernetes.io/router.entrypoints: web
+#     # traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+#     # traefik.ingress.kubernetes.io/router.tls: "true"
+#     # traefik.ingress.kubernetes.io/router.tls.certresolver: le
+# spec:
+#   # ingressClassName: traefik
+#   rules:
+#   - host: "startpage.k3s.arpa"      # Replace with your desired domain
+#     http:
+#       paths:
+#       - path: /
+#         pathType: Prefix
+#         backend:
+#           service:
+#             name: startpage
+#             port:
+#               number: 80

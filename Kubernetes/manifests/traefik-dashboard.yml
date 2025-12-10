@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: traefik
+          args:
+            - --api.insecure=true
+      #       - "--certificatesresolvers.le.acme.httpChallenge=true"
+      #       - "--certificatesresolvers.le.acme.httpChallenge.entryPoint=web"
+      #       - "--certificatesresolvers.le.acme.email=your-email@example.com"
+      #       - "--certificatesresolvers.le.acme.storage=/data/acme.json"
+            
+      #       - "--entrypoints.websecure.address=:443"
+      #       - "--certificatesresolvers.selfsigned.acme.tlsChallenge=true"
+      #       - "--certificatesresolvers.selfsigned.acme.httpChallenge.entryPoint=web"
+      #       - "--certificatesresolvers.selfsigned.acme.storage=/data/acme.json"
+      #       - "--api.insecure=true"  # Exposing the dashboard insecurely for testing
+      #     volumeMounts:
+      #       - name: tls-certs
+      #         mountPath: /etc/traefik/certs
+      # volumes:
+      #   - name: tls-certs
+      #     secret:
+      #       secretName: self-signed-cert
+
+# kubectl create secret tls self-signed-cert \
+#   --cert=/path/to/your/cert.crt \
+#   --key=/path/to/your/cert.key \
+#   -n kube-system
+
+# helm repo add traefik https://traefik.github.io/charts
+# helm repo update
+# helm install traefik traefik/traefik --namespace kube-system
+# kubectl patch svc traefik -n kube-system -p '{"spec":{"type":"LoadBalancer"}}'  # To change Traefik service to LoadBalancer type so it gets a virtual IP (VIP) for metallb
+# kubectl get pods -n kube-system
+
+# kubectl port-forward -n kube-system service/traefik 8080:8080 # Access http://localhost:8080/dashboard/
+
+# For local network access
+apiVersion: v1
+kind: Service
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  ports:
+    - name: web
+      port: 80
+      targetPort: 80
+      nodePort: 30600
+    - name: websecure
+      port: 443
+      targetPort: 443
+      nodePort: 30443
+    - name: dashboard
+      port: 8080  # Exposing dashboard on 8080
+      targetPort: 8080
+      nodePort: 30700  # Pick a port you want (ensure it's available)
+  selector:
+    app: traefik
+  type: NodePort

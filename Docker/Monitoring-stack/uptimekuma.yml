@@ -1,0 +1,11 @@
+version: "3.8"
+
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: uptime-kuma
+    ports:
+      - "8310:3001"
+    volumes:
+      - /home/user/Docker/uptime-kuma:/app/data
+    restart: unless-stopped

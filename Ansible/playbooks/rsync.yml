@@ -1,0 +1,18 @@
+---
+- name: Ensure rsync is installed on remote server
+  hosts: backup
+  become: yes
+  tasks:
+    - name: Install rsync package on Debian/Ubuntu-based systems
+      apt:
+        name: rsync
+        state: present
+
+    - name: Ensure rsync is available in the system PATH
+      command: which rsync
+      register: rsync_path
+      changed_when: false
+
+    - name: Display rsync path
+      debug:
+        msg: "rsync is installed at {{ rsync_path.stdout }}"

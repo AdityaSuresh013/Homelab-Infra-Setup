@@ -1,0 +1,34 @@
+---
+- name: Install K3s and reboot LXC containers
+  hosts: proxmox
+  become: true
+  vars:
+    lxc_ids:
+      - 106
+    k3s_node_name: "node-02"  # Change dynamically if needed
+    k3s_token: "K1043a72d71c1a7a59bc4c54715c8c04077b1744448bb6e5db0ac71f99d68bb65bf::server:ad17f65bf1348f0d46dacbbc1e541720"  # Your K3s token (set securely)
+    k3s_url: "https://192.168.1.105:6443"  # Your K3s master URL
+
+  tasks:
+    - name: Install K3s
+      shell: |
+        curl -sfL https://get.k3s.io | K3S_TOKEN="{{ k3s_token }}" K3S_URL="{{ k3s_url }}" K3S_NODE_NAME="{{ k3s_node_name }}" sh -
+      register: k3s_install_output
+      ignore_errors: yes
+
+    - name: Print K3s installation output (for debugging)
+      debug:
+        var: k3s_install_output
+
+    - name: Verify K3s installation
+      shell: "k3s --version"
+      register: k3s_version
+      ignore_errors: yes
+
+    - name: Print K3s version for verification
+      debug:
+        var: k3s_version.stdout
+
+    - name: Reboot the LXC container
+      command: "pct reboot {{ item }}"
+      loop: "{{ lxc_ids }}"

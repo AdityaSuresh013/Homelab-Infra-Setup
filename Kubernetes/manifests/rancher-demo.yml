@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rancher-demo
+  namespace: default
+spec:
+  replicas: 5
+  selector:
+    matchLabels:
+      app: rancher-demo
+  template:
+    metadata:
+      labels:
+        app: rancher-demo
+    spec:
+      containers:
+        - name: rancher-demo
+          image: bashofmann/rancher-demo:1.0.0
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              name: web
+              protocol: TCP
+          env:
+            - name: COW_COLOR
+              value: purple
+          readinessProbe:
+            httpGet:
+              port: web
+              path: /
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rancher-demo
+  namespace: default
+spec:
+  type: NodePort
+  selector:
+    app: rancher-demo
+  ports:
+    - name: web
+      port: 8080
+      targetPort: web
+      nodePort: 32222

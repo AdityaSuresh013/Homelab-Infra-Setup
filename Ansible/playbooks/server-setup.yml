@@ -1,0 +1,273 @@
+---
+- name: Debian Server setup
+  hosts: all
+  become: yes
+  vars:
+    target_user: "user"
+
+# =========================================
+#           Add user to sudoers
+# =========================================
+  tasks:
+    - name: Ensure sudo is installed
+      apt:
+        name: sudo
+        state: present
+        update_cache: yes
+
+    - name: Ensure the user exists
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ target_user }}"
+      register: user_check
+      failed_when: user_check is not defined or user_check.entries is not defined or user_check.entries | length == 0
+      ignore_errors: no
+
+    - name: Add user to sudo group
+      user:
+        name: "{{ target_user }}"
+        groups: sudo
+        append: yes
+
+# =========================================
+#           Debian i3 Setup Script
+# =========================================
+    - name: Update apt cache and upgrade packages
+      apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Show local IP address
+      shell: ip a | grep 'inet ' | grep -v '127.0.0.1' | awk '{print $2}'
+      register: ip_output
+
+    - name: Display local IP
+      debug:
+        msg: "Local IP addresses:\n{{ ip_output.stdout_lines | join('\n') }}"
+
+    - name: Install essential tools via nala
+      apt:
+        name:
+          - neofetch
+          - htop
+          - btop
+          - curl
+          - wget
+          - tree
+          - git
+          - ranger
+          - jp2a
+          - tty-clock
+          - exa
+          - ffmpeg
+          - net-tools
+          - python3-pip
+          - python3-virtualenv
+          - zip
+          - unzip
+          - cifs-utils
+          - tor
+        state: present
+        install_recommends: yes
+
+# =========================================
+#         Docker Containers
+# =========================================
+    - name: Install Docker and docker-compose
+      apt:
+        name:
+          - docker.io
+          - docker-compose
+        state: present
+
+    - name: Enable and start Docker service
+      systemd:
+        name: docker
+        enabled: yes
+        state: started
+
+    - name: Add user to docker group
+      user:
+        name: "{{ target_user }}"
+        groups: docker
+        append: yes
+
+    - name: Pull required Docker images
+      docker_image:
+        name: "{{ item }}"
+        source: pull
+      loop:
+        - portainer/portainer-ce
+        - filebrowser/filebrowser
+        - ghcr.io/gethomepage/homepage:latest
+        - cp0204/ttydbridge:v0.0.3
+        - gitea/gitea
+
+# ==================== Filebrowser ====================
+    - name: Create FileBrowser data directory
+      file:
+        path: "/home/{{ target_user }}/Docker/filebrowser"
+        state: directory
+        owner: "{{ target_user }}"
+
+    - name: Touch FileBrowser DB file
+      file:
+        path: "/home/{{ target_user }}/Docker/filebrowser/database.db"
+        state: touch
+        owner: "{{ target_user }}"
+
+    - name: Run FileBrowser container
+      docker_container:
+        name: filebrowser
+        image: filebrowser/filebrowser
+        state: started
+        restart_policy: unless-stopped
+        published_ports:
+          - "8081:80"
+        volumes:
+          - "/:/srv"
+          - "/home/{{ target_user }}/Docker/filebrowser/database.db:/database.db"
+        user: "{{ lookup('pipe', 'id -u') }}:{{ lookup('pipe', 'id -g') }}"
+
+# ==================== Portainer ====================
+    - name: Run Portainer container
+      docker_container:
+        name: portainer
+        image: portainer/portainer-ce
+        state: started
+        restart_policy: always
+        published_ports:
+          - "9000:9000"
+        volumes:
+          - "/var/run/docker.sock:/var/run/docker.sock"
+          - "/home/{{ target_user }}/Docker/portainer:/data"
+
+# ==================== Homepage ====================
+    - name: Run Homepage container 1
+      docker_container:
+        name: homepage
+        image: ghcr.io/gethomepage/homepage:latest
+        state: started
+        restart_policy: unless-stopped
+        published_ports:
+          - "8900:3000"
+        volumes:
+          - "/home/{{ target_user }}/Docker/homepage/config:/app/config"
+
+# ==================== Gitea ====================
+    - name: Run Gitea container
+      docker_container:
+        name: gitea
+        image: gitea/gitea
+        state: started
+        restart_policy: always
+        published_ports:
+          - "3200:3000"
+          - "3222:22"
+        volumes:
+          - "/home/{{ target_user }}/Docker/gitea/data:/data"
+
+# ==================== ttyd-bridge ====================
+    - name: Run ttydbridge container
+      docker_container:
+        name: ttdybridge
+        image: cp0204/ttydbridge:v0.0.3
+        state: started
+        restart_policy: unless-stopped
+        pid_mode: host
+        privileged: yes
+        env:
+          PORT: "8222"
+        volumes:
+          - /opt:/opt
+
+# =========================================
+#               Tailscale
+# =========================================
+    - name: Install Tailscale
+      shell: curl -fsSL https://tailscale.com/install.sh | sh
+      args:
+        warn: false
+
+    - name: Start Tailscale
+      command: tailscale up
+      ignore_errors: true  # Optional depending on interactive login method
+
+# =========================================
+#              Tor services
+# =========================================
+    - name: Add tor HiddenServicePort to torrc
+      blockinfile:
+        path: /etc/tor/torrc
+        block: |
+          HiddenServiceDir /var/lib/tor/hidden_service/
+          HiddenServicePort 8080 127.0.0.1:8080
+
+    - name: Restart tor
+      systemd:
+        name: tor
+        state: restarted
+        enabled: yes
+
+    - name: Wait for Tor hidden service to be created
+      wait_for:
+        path: /var/lib/tor/hidden_service/hostname
+        timeout: 10
+
+    - name: Show Tor Onion Link
+      shell: cat /var/lib/tor/hidden_service/hostname
+      register: tor_hostname
+
+    - name: Display Onion Service Address
+      debug:
+        msg: "Tor onion service: {{ tor_hostname.stdout }}"
+
+# =========================================
+#           Firewall Setup
+# =========================================
+    - name: Install ufw
+      apt:
+        name: ufw
+        state: present
+
+    - name: Configure default UFW policies
+      ufw:
+        state: enabled
+        policy: deny
+        direction: incoming
+
+    - name: Allow all outgoing traffic
+      command: ufw default allow outgoing
+
+    - name: Allow specific IPs
+      ufw:
+        rule: allow
+        from_ip: "{{ item }}"
+      loop:
+        - 192.168.1.101
+        - 192.168.1.102
+
+    - name: Allow SSH through UFW
+      ufw:
+        rule: allow
+        name: OpenSSH
+
+# =========================================
+#         .bashrc configs
+# =========================================
+    - name: Add multiple aliases to .bashrc
+      ansible.builtin.lineinfile:
+        path: "/home/{{ target_user }}/.bashrc"
+        line: "{{ item }}"
+        insertafter: EOF
+        state: present
+      loop:
+        - "alias ll='ls -la'"
+        - "alias gs='git status'"
+        
+# =========================================
+#         Reboot Prompt
+# =========================================
+    - name: Reboot if flag is true      # trigger with --extra-vars "reboot_now=true" during playbook run.
+      reboot:
+      when: reboot_now | default(false)

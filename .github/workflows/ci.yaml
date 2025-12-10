@@ -1,0 +1,33 @@
+name: CI Validation Test - Infrastructure Baseline
+run-name: Baseline Test Run by @${{ github.actor }}
+
+on:
+  push:
+    branches:
+      - dev
+  pull_request:
+    branches:
+      - prod
+  workflow_dispatch:
+
+jobs:
+  test-runner:
+    name: Setup and Runner Validation
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: ⚙️ Trigger Status Check
+        run: echo "Workflow triggered by ${{ github.event_name }} on branch ${{ github.ref_name }}"
+        
+      - name: ⬇️ Code Checkout
+        uses: actions/checkout@v4
+        
+      - name: 📝 Environment Info & File List
+        run: |
+          echo "Runner OS: ${{ runner.os }}"
+          echo "Commit SHA: ${{ github.sha }}"
+          echo "Workspace contents:"
+          ls -F
+          
+      - name: ✅ Validation Success
+        run: echo "Baseline validation test passed successfully."

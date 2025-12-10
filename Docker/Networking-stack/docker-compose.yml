@@ -1,0 +1,37 @@
+# More info at https://github.com/pi-hole/docker-pi-hole/ and https://docs.pi-hole.net/
+services:
+  pihole:
+    container_name: pihole
+    image: pihole/pihole:latest
+    # For DHCP it is recommended to remove these ports and instead add: network_mode: "host"
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "8267:67/udp" # Only required if you are using Pi-hole as your DHCP server
+      - "8280:80/tcp"
+    environment:
+      TZ: 'America/Chicago'
+      WEBPASSWORD: 'adityanihon'
+    # Volumes store your data between container upgrades
+    volumes:
+      - '/home/user/Docker/pihole/etc-pihole:/etc/pihole'
+      - '/home/user/Docker/pihole/etc-dnsmasq.d:/etc/dnsmasq.d'
+    #   https://github.com/pi-hole/docker-pi-hole#note-on-capabilities
+    cap_add:
+      - NET_ADMIN # Required if you are using Pi-hole as your DHCP server, else not needed
+    restart: unless-stopped
+
+  npm:
+    image: 'jc21/nginx-proxy-manager:latest'
+    restart: unless-stopped
+    ports:
+      # These ports are in format <host-port>:<container-port>
+      - '80:80' # Public HTTP Port
+      - '443:443' # Public HTTPS Port
+      - '8100:81' # Admin Web Port
+      # Add any other Stream port you want to expose
+      # - '21:21' # FTP
+
+    volumes:
+      - /home/user/Docker/nginx-pm/data:/data
+      - /home/user/Docker/nginx-pm/letsencrypt:/etc/letsencrypt    

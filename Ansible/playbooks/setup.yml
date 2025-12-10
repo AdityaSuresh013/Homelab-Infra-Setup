@@ -1,0 +1,108 @@
+---
+- name: Setup
+  hosts: all
+  become: yes
+  vars:
+    root_passwd: "passwd"   # Change this
+    essential_packages:
+      - ranger
+      - curl
+      - samba
+
+# ============== Update Packages =======================
+  tasks:
+    - name: Update APT package cache
+      apt:
+        update_cache: yes
+        upgrade: dist
+
+# ============== Set TimeZone to IST =======================
+
+- name: Set timezone to Asia/Kolkata
+  hosts: all
+  become: yes
+  tasks:
+    - name: Gather current system timezone
+      ansible.builtin.command:
+        cmd: timedatectl show --property=Timezone --value
+      register: current_timezone
+
+    - name: Set the system timezone to Asia/Kolkata
+      ansible.builtin.timezone:
+        name: "Asia/Kolkata"
+      when: current_timezone.stdout != "Asia/Kolkata"
+
+# ============== Change root password =======================
+
+- name: Change root password
+  hosts: all
+  become: true
+  vars:
+    new_root_password: "{{ root_passwd }}"
+
+  tasks:
+    - name: Change root password
+      user:
+        name: root
+        password: "{{ new_root_password | password_hash('sha512') }}"
+
+# ============== Set DNS =======================
+
+# Set DNS to 1.1.1.1 by editing /etc/resolv.conf
+- name: Set DNS
+  hosts: all
+  become: true
+  tasks:
+    - name: Ensure DNS resolver is set to 1.1.1.1
+      lineinfile:
+        path: /etc/resolv.conf
+        regexp: '^nameserver'
+        line: "nameserver 1.1.1.1"
+        insertafter: '^search'
+
+# =============== Docker Install ==================
+- name: Install docker
+  hosts: docker
+  become: yes
+
+  tasks:
+    - name: apt update                            # Update apt cache
+      apt:
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Install python3 packages              # Install python3 packages
+      apt:
+        name: 
+          - python3-pip
+          - python3-requests
+        state: present
+      when: ansible_os_family == "Debian"
+
+    # ============== Install Docker =======================
+    - name: Install Docker (docker.io)            # Install Docker.io
+      apt:
+        name: 
+          - docker.io
+          - docker-compose
+        state: present
+
+    - name: Start and Enable Docker service       # Enable Docker service
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    # ============== IT-Tools ======================
+    - name: Run Portainer container
+      docker_container:
+        name: portainer
+        image: portainer/portainer-ce
+        state: started
+        restart_policy: always
+        published_ports:
+          - "9000:9000"
+        volumes:
+          - "/var/run/docker.sock:/var/run/docker.sock"
+          - "/home/user/Docker/portainer:/data"
+

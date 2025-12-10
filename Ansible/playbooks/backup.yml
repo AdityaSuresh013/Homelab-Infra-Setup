@@ -1,0 +1,93 @@
+# ==========================================================================================================
+# 1. Creates backup of /home and /root to /tmp/backup in .tar.gz
+# 2. Delete older backups
+# 3. Pull backup files from all servers to ansible machine
+# ==========================================================================================================
+---
+- name: Backup Home Directories and Sync to Remote
+  hosts: backup
+  become: yes
+  tasks:
+
+    - name: Ensure /tmp/backup/ directory exists
+      file:
+        path: /tmp/backup
+        state: directory
+        mode: '0755'
+
+    - name: Create a compressed backup of /home excluding venv
+      command: >
+        tar --exclude='/home/*/venv' --exclude='/root/*/venv' --exclude='*/.vscodium-server' -czvf /tmp/backup/{{ inventory_hostname }}-backup-{{ ansible_date_time.date }}.tar.gz /home /root
+      args:
+        creates: "/tmp/backup/{{ inventory_hostname }}-backup-{{ ansible_date_time.date }}.tar.gz"
+
+- name: Pull Backup Files from Remote Servers
+  hosts: backup
+  #become: yes
+  tasks:  
+    - name: Pull backup from each server to the local machine
+      synchronize:
+        src: "/tmp/backup/"
+        dest: "/home/user/backups/"
+        mode: pull
+        recursive: yes
+        #delete: yes  # To ensure we are not keeping old files
+        checksum: yes  # Forces checksum comparison and overwriting if contents differ
+
+- name: Remove /tmp/backup directory from remote servers
+  hosts: backup
+  become: true
+  tasks:
+    - name: Ensure /tmp/backup directory is absent
+      file:
+        path: /tmp/backup
+        state: absent
+
+- name: Backup of Local Ansible Machine
+  hosts: localhost
+  become: false
+  tasks:
+    - name: Create compressed backup of local machine
+      command:
+        cmd: "tar -czvf ~/backups/{{ inventory_hostname }}-backup-{{ ansible_date_time.date }}.tar.gz ~/Documents ~/.bash_history ~/.bashrc"
+
+- name: Clean up old backups on Ansible machine
+  hosts: localhost
+  become: yes
+  tasks:
+    - name: Find and delete backups older than 7 days
+      find:
+        paths: "/home/user/backups" # "{{ ansible_env.HOME }}/backups"
+        age: 1d
+        recurse: yes  # Recursively look in subdirectories
+        patterns: "*.tar.gz"  # Only look for tar.gz backup files
+      register: old_backups
+
+    - name: Delete old backups
+      file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ old_backups.files }}"
+      when: old_backups.matched > 0
+
+
+- name: Backup to Proxmox host
+  hosts: proxmox-servers
+  gather_facts: no
+  tasks:
+    - name: Ask user if they want to backup to Proxmox host
+      pause:
+        prompt: "Do you want to push backups to Proxmox host? (yes/no):"
+      register: user_input
+
+    - name: Fail if user doesn't type 'yes'
+      fail:
+        msg: "Backup to Proxmox host cancelled."
+      when: user_input.user_input != 'yes'
+
+    - name: Copy backup directory to Proxmox host
+      synchronize:
+        src: "/home/user/backups/"
+        dest: "/root/backup/"
+        mode: push
+        recursive: yes

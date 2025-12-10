@@ -1,0 +1,27 @@
+version: "3.8"
+
+services:
+  filebrowser:
+    image: filebrowser/filebrowser
+    container_name: filebrowser
+    ports:
+      - "8081:80"
+    volumes:
+      - /:/srv
+      - ~/filebrowser/database.db:/database.db    # Run touch ~/filebrowser/database.db first
+    user: "${UID}:${GID}"
+    restart: unless-stopped
+
+  minio:
+    image: quay.io/minio/minio
+    container_name: minio
+    ports:
+      - "9002:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: passwd                   # Change later
+    volumes:
+      - /home/user/Docker/minio/data:/data
+    command: server /data --console-address ":9001"
+    restart: unless-stopped

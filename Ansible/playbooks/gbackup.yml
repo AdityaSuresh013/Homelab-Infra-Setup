@@ -1,0 +1,30 @@
+---
+- name: Backup, Encrypt, and Upload to Google Drive
+  hosts: localhost
+  vars:
+    folder_to_encrypt: "~/Docker/"
+    backup_name: "backup_{{ ansible_date_time.date | replace('-', '') }}{{ ansible_date_time.hour }}{{ ansible_date_time.minute }}{{ ansible_date_time.second }}.tar.gz.gpg"
+    encryption_pass: "passwd"     # Change
+    remote_drive: "gdrive:"
+
+  tasks:
+    - name: Compress folder
+      command: tar -czvf "/tmp/{{ backup_name | regex_replace('.gpg$', '') }}" --exclude=*/terraform --exclude=*/kokoro "{{ folder_to_encrypt }}"
+
+    - name: Encrypt with GPG
+      command: gpg --batch --yes --passphrase "{{ encryption_pass }}" -c "/tmp/{{ backup_name | regex_replace('.gpg$', '') }}"
+
+    - name: Upload to Google Drive
+      command: rclone copy "/tmp/{{ backup_name }}" "{{ remote_drive }}" --progress
+
+    - name: Cleanup temp files
+      file:
+        path: "/tmp/{{ item }}"
+        state: absent
+      loop:
+        - "{{ backup_name | regex_replace('.gpg$', '') }}"
+        - "{{ backup_name }}"
+
+    - name: Show completion message
+      debug:
+        msg: "Backup and encryption completed!"

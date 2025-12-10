@@ -1,0 +1,49 @@
+---
+- name: Configure K3s nodes with insecure registry
+  hosts: k3s_nodes
+  become: true
+  tasks:
+    - name: Ensure /etc/rancher/k3s directory exists
+      file:
+        path: /etc/rancher/k3s
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Create /etc/rancher/k3s/registries.yaml on nodes
+      copy:
+        dest: /etc/rancher/k3s/registries.yaml
+        content: |
+          mirrors:
+            gitea.arpa:
+              endpoint:
+                - "https://gitea.arpa"
+          configs:
+            "gitea.arpa":
+              tls:
+                ca_file: /root/localhost.crt
+                insecure_skip_verify: true
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Copy localhost.crt to nodes
+      copy:
+        src: ~/Documents/Kubernetes/k3s-ansible/playbook/localhost.crt
+        dest: /root/localhost.crt
+        owner: root
+        group: root
+        mode: '0644'
+    
+    - name: Restart k3s master service if node is master
+      systemd:
+        name: k3s
+        state: restarted
+      when: "'master' in group_names"
+
+    - name: Restart k3s-agent service if node is worker
+      systemd:
+        name: k3s-agent
+        state: restarted
+      when: "'worker' in group_names"

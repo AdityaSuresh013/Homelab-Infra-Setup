@@ -1,0 +1,10 @@
+terraform/terraform.tfvars
+terraform/.terraform
+terraform/terraform.tfstate
+terraform/.terraform.lock.hcl
+Kubernetes/k3s-terraform/.terraform
+Kubernetes/k3s-terraform/terraform.tfvars
+Kubernetes/k3s-terraform/terraform.tfstate
+Kubernetes/k3s-terraform/terraform.tfstate.backup
+Kubernetes/k3s-terraform/.terraform.lock.hcl
+Kubernetes/k3s-ansible/playbook/localhost.crt

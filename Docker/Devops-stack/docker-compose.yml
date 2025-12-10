@@ -1,0 +1,50 @@
+version: "3.8"
+
+services:
+  gitea:
+    image: gitea/gitea
+    container_name: gitea
+    ports:
+      - "3200:3000"
+      - "3222:22"
+    volumes:
+      - ~/gitea/data:/data
+    restart: always
+
+  gitea-runner:
+    image: gitea/act_runner:latest
+    container_name: gitea-runner
+    environment:
+      GITEA_INSTANCE_URL: http://gitea:3200
+      GITEA_RUNNER_REGISTRATION_TOKEN: OESL3b4...         # Gitea token
+      GITEA_RUNNER_NAME: "Gitea Runner"
+    volumes:
+      - /home/user/Docker/gitea/runner:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+  ntfy:
+    image: binwiederhier/ntfy
+    container_name: ntfy
+    ports:
+      - "8070:80"
+    volumes:
+      - /home/user/Docker/ntfy/cache:/var/cache/ntfy
+      - /home/user/Docker/ntfy/ntfy:/etc/ntfy
+    command: serve --cache-file /var/cache/ntfy/cache.db
+    restart: unless-stopped
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: n8n
+    ports:
+      - "5678:5678"
+    environment:
+      GENERIC_TIMEZONE: "Asia/Kolkata"
+      TZ: "Asia/Kolkata"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    restart: unless-stopped
+
+volumes:
+  n8n_data:

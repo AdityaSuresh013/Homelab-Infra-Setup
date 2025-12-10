@@ -1,0 +1,32 @@
+version: "3.8"
+
+services:
+  portainer:
+    image: portainer/portainer-ce
+    container_name: portainer
+    ports:
+      - "9000:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ~/portainer:/data
+    restart: always
+
+  ttdybridge:
+    image: cp0204/ttydbridge:v0.0.3
+    container_name: ttdybridge
+    environment:
+      PORT: 8222
+    volumes:
+      - /opt:/opt
+    pid: host
+    privileged: true
+    restart: unless-stopped
+
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    ports:
+      - "8900:3000"
+    volumes:
+      - ~/homepage/config:/app/config
+    restart: unless-stopped
